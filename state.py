@@ -10,6 +10,7 @@ from core.market import build_discount_curve, build_sabr_iv_grid, forward_swap_m
 
 MARKET_STRIKES = [0.005 * i for i in range(1, 13)]  # 0.50% .. 6.00% step 0.50%
 MAX_PILLARS = 15
+SCHEMA_VERSION = 3
 
 
 def load_preset(preset_name: str) -> None:
@@ -52,6 +53,7 @@ def load_preset(preset_name: str) -> None:
     st.session_state["sabr_params"] = {"atm_vols": atm_vols, "rho": rho, "nu": nu}
     regenerate_iv_from_sabr()
     st.session_state["preset_name"] = preset_name
+    st.session_state["_schema_version"] = SCHEMA_VERSION
 
 
 def regenerate_iv_from_sabr() -> None:
@@ -73,9 +75,20 @@ def regenerate_iv_from_sabr() -> None:
 
 
 def ensure_state() -> None:
-    """Initialize defaults once per Streamlit session."""
-    if "deal_cfg" not in st.session_state:
-        load_preset("eur_curve")
+    """Initialize defaults and reset automatically if stale session schema is detected."""
+    zero_df = st.session_state.get("zero_df")
+    iv_df = st.session_state.get("iv_df")
+    schema_ok = (
+        st.session_state.get("_schema_version") == SCHEMA_VERSION
+        and "deal_cfg" in st.session_state
+        and zero_df is not None
+        and {"Tenor", "Zero (%)"}.issubset(zero_df.columns)
+        and iv_df is not None
+        and "Fwd S0" in iv_df.columns
+    )
+    if not schema_ok:
+        preset = st.session_state.get("preset_name", "eur_curve")
+        load_preset(preset if preset in {"eur_curve", "flat"} else "eur_curve")
 
 
 def get_deal_spec() -> DealSpec:

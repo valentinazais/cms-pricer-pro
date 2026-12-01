@@ -91,7 +91,7 @@ with col_tbl:
             "Tenor": st.column_config.NumberColumn(format="%dY"),
             "Zero (%)": st.column_config.NumberColumn(min_value=-1.0, max_value=15.0, step=0.05, format="%.2f %%"),
         },
-        key="zero_editor_en",
+        key="zero_editor_v3",
     )
     if not edited_zeros.equals(st.session_state["zero_df"]):
         st.session_state["zero_df"] = edited_zeros.copy()
@@ -177,7 +177,7 @@ edited_iv = st.data_editor(
         "Fwd S0": st.column_config.NumberColumn("Fwd S0", format="%.3f %%"),
         **{c: st.column_config.NumberColumn(c, min_value=5.0, max_value=400.0, step=1.0, format="%.1f") for c in strike_cols},
     },
-    key="iv_editor_en",
+    key="iv_editor_v3",
 )
 if not edited_iv.equals(iv_df):
     st.session_state["iv_df"] = edited_iv.copy()
