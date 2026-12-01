@@ -99,7 +99,7 @@ def interpolate_iv_bp(iv_df: pd.DataFrame, te: float, strike_pct: float) -> floa
     """Linearly interpolate Normal IV (in bp) from the Expiry x Strike market IV grid."""
     if te <= 0.0:
         return 0.0
-    strike_cols = [c for c in iv_df.columns if str(c).endswith("%") and c != "Fwd S0 (%)"]
+    strike_cols = [c for c in iv_df.columns if str(c).endswith("%")]
     grid_k = np.array([float(str(c).replace("%", "")) for c in strike_cols])
     grid_te = iv_df["Te"].astype(float).to_numpy()
     idx_closest = int(np.argmin(np.abs(grid_te - te)))
@@ -223,27 +223,27 @@ def analyze_bucket(
             {
                 "Expiry": bucket["Label"],
                 "Te": te,
-                "Strike K (%)": round(k * 100.0, 3),
+                "Strike": round(k * 100.0, 3),
                 "K": k,
-                "Instrument": opt_type,
+                "Type": opt_type,
                 "A(K)": round(a_k, 4),
-                "Exact CM Notional (EUR)": round(w_cm, 2),
-                "Hagan Notional (EUR)": round(w_hagan, 2),
-                "ATM Flat IV (bp)": round(atm_iv_bp, 2),
-                "SABR Smile IV (bp)": round(iv_bp, 2),
-                "Flat Price (bp)": round(res_flat["price_per_1"] * 10_000.0, 2),
-                "SABR Price (bp)": round(res_sabr["price_per_1"] * 10_000.0, 2),
-                "Flat Strip PV (EUR)": round(pv_flat, 2),
-                "SABR Strip PV (EUR)": round(pv_sabr, 2),
-                "Vega (EUR/bp)": round(vega_eur, 4),
-                "Gamma (EUR)": round(gamma_eur, 2),
-                "Est. Bid-Ask (EUR)": round(bid_ask_cost, 2),
+                "Exact CM": round(w_cm, 2),
+                "Hagan": round(w_hagan, 2),
+                "ATM IV": round(atm_iv_bp, 2),
+                "SABR IV": round(iv_bp, 2),
+                "Flat (bp)": round(res_flat["price_per_1"] * 10_000.0, 2),
+                "Price (bp)": round(res_sabr["price_per_1"] * 10_000.0, 2),
+                "Flat PV": round(pv_flat, 2),
+                "Strip PV": round(pv_sabr, 2),
+                "Vega": round(vega_eur, 4),
+                "Gamma": round(gamma_eur, 2),
+                "Bid-Ask": round(bid_ask_cost, 2),
             }
         )
 
     strip_df = pd.DataFrame(rows)
-    pv_flat_tot = float(strip_df["Flat Strip PV (EUR)"].sum())
-    pv_sabr_tot = float(strip_df["SABR Strip PV (EUR)"].sum())
+    pv_flat_tot = float(strip_df["Flat PV"].sum())
+    pv_sabr_tot = float(strip_df["Strip PV"].sum())
 
     ca_flat_bp = (pv_flat_tot / (n * p_tp)) * 10_000.0
     ca_sabr_bp = (pv_sabr_tot / (n * p_tp)) * 10_000.0
@@ -263,8 +263,8 @@ def analyze_bucket(
         strip_pay = 0.0
         for r_st in rows:
             kk = r_st["K"]
-            w_k = r_st["Exact CM Notional (EUR)"]
-            tp_opt = r_st["Instrument"]
+            w_k = r_st["Exact CM"]
+            tp_opt = r_st["Type"]
             if tp_opt == "Receiver":
                 strip_pay += w_k * a_s * max(kk - float(s), 0.0)
             elif tp_opt == "Payer":
@@ -276,11 +276,11 @@ def analyze_bucket(
         payoff_rows.append(
             {
                 "S (%)": float(s) * 100.0,
-                "CMS Leg Variable (EUR)": client_var,
-                "Delta Swap H0 (EUR)": swap_pnl,
-                "Unhedged Residual (EUR)": net_no_opt,
-                "Swaption Strip Payoff (EUR)": strip_pay,
-                "Net Hedged Payoff (EUR)": net_no_opt + strip_pay,
+                "CMS Leg": client_var,
+                "Delta Swap": swap_pnl,
+                "Pre-Hedge": net_no_opt,
+                "Swaption Strip": strip_pay,
+                "Net Payoff": net_no_opt + strip_pay,
             }
         )
 
@@ -306,9 +306,9 @@ def analyze_bucket(
         "pv_sabr_eur": pv_sabr_tot,
         "atm_iv_bp": atm_iv_bp,
         "dv01_swap_eur": h0 * a_fwd_0 * 1e-4,
-        "vega_tot_eur": float(strip_df["Vega (EUR/bp)"].sum()),
-        "gamma_tot_eur": float(strip_df["Gamma (EUR)"].sum()),
-        "bid_ask_eur": float(strip_df["Est. Bid-Ask (EUR)"].sum()),
+        "vega_tot_eur": float(strip_df["Vega"].sum()),
+        "gamma_tot_eur": float(strip_df["Gamma"].sum()),
+        "bid_ask_eur": float(strip_df["Bid-Ask"].sum()),
         "strip_df": strip_df,
         "payoff_df": pd.DataFrame(payoff_rows),
         "annuity_fn": lambda s, _t=tenor, _c=c0: _annuity_derivatives(float(s), _t, _c)[0],
@@ -397,8 +397,8 @@ def curve_twist_stress(
         opt = 0.0
         for _, row in bucket_res["strip_df"].iterrows():
             kk = float(row["K"])
-            wk = float(row["Exact CM Notional (EUR)"])
-            tp_opt = row["Instrument"]
+            wk = float(row["Exact CM"])
+            tp_opt = row["Type"]
             if tp_opt == "Receiver":
                 opt += wk * a_val * max(kk - s_new, 0.0)
             elif tp_opt == "Payer":
@@ -442,14 +442,14 @@ def benchmark_models(
             rows.append(
                 {
                     "Bucket": r["bucket"]["Label"],
-                    "Fwd S0 (%)": r["S0"] * 100.0,
-                    "ATM Vol (bp)": 0.0,
-                    "Analytic CA (bp)": 0.0,
-                    "Desk Grid Hagan (bp)": 0.0,
-                    "Continuous Hagan SABR (bp)": 0.0,
-                    "Piterbarg LSR SABR (bp)": 0.0,
-                    "Monte-Carlo SABR (bp)": 0.0,
-                    "MC StdErr (bp)": 0.0,
+                    "Fwd S0": r["S0"] * 100.0,
+                    "ATM Vol": 0.0,
+                    "Analytic": 0.0,
+                    "Desk Grid": 0.0,
+                    "Hagan": 0.0,
+                    "LSR": 0.0,
+                    "Monte-Carlo": 0.0,
+                    "MC Err": 0.0,
                 }
             )
             continue
@@ -516,14 +516,14 @@ def benchmark_models(
         rows.append(
             {
                 "Bucket": r["bucket"]["Label"],
-                "Fwd S0 (%)": s0 * 100.0,
-                "ATM Vol (bp)": alpha0 * 10_000.0,
-                "Analytic CA (bp)": r["ca_approx_bp"],
-                "Desk Grid Hagan (bp)": r["ca_sabr_bp"],
-                "Continuous Hagan SABR (bp)": ca_hagan_cont,
-                "Piterbarg LSR SABR (bp)": ca_lsr_cont,
-                "Monte-Carlo SABR (bp)": ca_mc_bp,
-                "MC StdErr (bp)": mc_se_bp,
+                "Fwd S0": s0 * 100.0,
+                "ATM Vol": alpha0 * 10_000.0,
+                "Analytic": r["ca_approx_bp"],
+                "Desk Grid": r["ca_sabr_bp"],
+                "Hagan": ca_hagan_cont,
+                "LSR": ca_lsr_cont,
+                "Monte-Carlo": ca_mc_bp,
+                "MC Err": mc_se_bp,
             }
         )
 
@@ -545,7 +545,7 @@ def simulate_mtm_at_date(
     under parallel rate and vol shocks, reusing the Sheet-1 IV surface via roll-down (Te - eval_t).
     """
     shocked_zero = zero_df.copy()
-    shocked_zero["Zero Rate (%)"] = shocked_zero["Zero Rate (%)"].astype(float) + shock_r_bp / 100.0
+    shocked_zero["Zero (%)"] = shocked_zero["Zero (%)"].astype(float) + shock_r_bp / 100.0
     curve_base = build_discount_curve(zero_df)
     curve_sh = build_discount_curve(shocked_zero)
 
@@ -578,7 +578,7 @@ def simulate_mtm_at_date(
         if r["deterministic"]:
             s_new = s0
             ca_t_bp = 0.0
-            statut = "Settled" if tau_p < -1e-9 else "Fixed at t=0"
+            statut = "Settled" if tau_p < -1e-9 else "Fixed (t=0)"
             delta_cms = 0.0
             swap_mtm = 0.0
             strip_mtm = 0.0
@@ -593,15 +593,15 @@ def simulate_mtm_at_date(
             strip_cap = side_sign * float(r["pv_sabr_eur"]) / max(p0_t, 1e-12)
 
             if tau_e <= 1e-9:
-                statut = "Settled (Cash)" if tau_p < -1e-9 else "Fixed (tau=0)"
+                statut = "Settled" if tau_p < -1e-9 else "Fixed (tau=0)"
                 ca_t_bp = 0.0
                 delta_cms = -side_sign * n * df_t_tp * ((s_new) - (s0 + ca0_dec))
                 swap_mtm = side_sign * h0 * (df_t_te * a_spot_new) * (s_new - s0)
                 opt_pay = 0.0
                 for _, sr in strip_df.iterrows():
                     kk = float(sr["K"])
-                    wk = float(sr["Exact CM Notional (EUR)"])
-                    tp_opt = sr["Instrument"]
+                    wk = float(sr["Exact CM"])
+                    tp_opt = sr["Type"]
                     if tp_opt == "Receiver":
                         opt_pay += wk * max(kk - s_new, 0.0)
                     elif tp_opt == "Payer":
@@ -610,15 +610,15 @@ def simulate_mtm_at_date(
                         opt_pay += 0.5 * wk * abs(s_new - kk)
                 strip_mtm = side_sign * (df_t_te * a_spot_new) * opt_pay
             else:
-                statut = f"Live (tau={tau_e:.1f}Y)"
+                statut = f"Live ({tau_e:.1f}Y)"
                 atm_tau_bp = interpolate_iv_bp(iv_df, tau_e, s_new * 100.0)
                 atm_tau_sigma = max(1e-5, (atm_tau_bp + shock_vol_bp) / 10_000.0)
 
                 strip_val_t = 0.0
                 for _, sr in strip_df.iterrows():
                     kk = float(sr["K"])
-                    wk = float(sr["Exact CM Notional (EUR)"])
-                    tp_opt = sr["Instrument"]
+                    wk = float(sr["Exact CM"])
+                    tp_opt = sr["Type"]
                     if sticky_mode.startswith("Sticky-Strike"):
                         iv_k = max(1e-5, (interpolate_iv_bp(iv_df, tau_e, kk * 100.0) + shock_vol_bp) / 10_000.0)
                     else:
@@ -663,13 +663,13 @@ def simulate_mtm_at_date(
             {
                 "Bucket": b["Label"],
                 "Status": statut,
-                "Rem. Expiry (Y)": round(tau_e, 2),
-                "Shocked Fwd S(t) (%)": s_new * 100.0,
-                "Residual CA (bp)": ca_t_bp,
-                "CMS Leg MtM Chg (EUR)": delta_cms,
-                "Delta Swap H0 MtM (EUR)": swap_mtm,
-                "Net Strip MtM (EUR)": strip_mtm - strip_cap,
-                "Net Hedged P&L (EUR)": net_pnl,
+                "Rem. Expiry": round(tau_e, 2),
+                "Shocked S(t)": s_new * 100.0,
+                "Resid. CA": ca_t_bp,
+                "CMS MtM": delta_cms,
+                "Swap MtM": swap_mtm,
+                "Strip MtM": strip_mtm - strip_cap,
+                "Net P&L": net_pnl,
             }
         )
 

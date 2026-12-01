@@ -11,17 +11,10 @@ from scipy.stats import norm
 
 
 def build_discount_curve(zero_rates_df: pd.DataFrame) -> pd.DataFrame:
-    """Compute discount factors P(0, T) and 1Y implied forward rates from annual zero rates.
-
-    Args:
-        zero_rates_df: DataFrame with columns ['Tenor (Y)', 'Zero Rate (%)'].
-
-    Returns:
-        Enriched DataFrame with 'P(0, T)' and '1Y Forward (%)'.
-    """
-    df = zero_rates_df.sort_values("Tenor (Y)").reset_index(drop=True).copy()
-    t = df["Tenor (Y)"].astype(float)
-    r = df["Zero Rate (%)"].astype(float) / 100.0
+    """Compute discount factors P(0, T) and 1Y implied forward rates from annual zero rates."""
+    df = zero_rates_df.sort_values("Tenor").reset_index(drop=True).copy()
+    t = df["Tenor"].astype(float)
+    r = df["Zero (%)"].astype(float) / 100.0
     df["P(0, T)"] = np.power(1.0 + r, -t)
 
     fwds = []
@@ -33,7 +26,7 @@ def build_discount_curve(zero_rates_df: pd.DataFrame) -> pd.DataFrame:
         fwds.append(fwd)
         prev_p = pi
         prev_t = ti
-    df["1Y Forward (%)"] = fwds
+    df["Fwd 1Y (%)"] = fwds
     return df
 
 
@@ -41,7 +34,7 @@ def discount_factor(curve_df: pd.DataFrame, t: float) -> float:
     """Interpolate log-linearly P(0, t) from the discount curve DataFrame."""
     if t <= 0.0:
         return 1.0
-    ts = curve_df["Tenor (Y)"].astype(float).to_numpy()
+    ts = curve_df["Tenor"].astype(float).to_numpy()
     log_ps = np.log(curve_df["P(0, T)"].astype(float).to_numpy())
     if t <= ts[-1]:
         return float(np.exp(np.interp(t, ts, log_ps)))
@@ -52,10 +45,7 @@ def discount_factor(curve_df: pd.DataFrame, t: float) -> float:
 def forward_swap_metrics(
     curve_df: pd.DataFrame, expiry: float, tenor: int
 ) -> dict[str, float]:
-    """Compute forward par swap rate S0, forward annuity A_fwd_0, and spot-at-Te annuity A0.
-
-    Assumes annual fixed-leg payments at expiry + 1, ..., expiry + tenor.
-    """
+    """Compute forward par swap rate S0, forward annuity A_fwd_0, and spot-at-Te annuity A0."""
     p_start = discount_factor(curve_df, expiry)
     p_end = discount_factor(curve_df, expiry + tenor)
     pay_dates = [expiry + j for j in range(1, tenor + 1)]
@@ -115,7 +105,7 @@ def build_sabr_iv_grid(
     for te in expiries:
         s0 = s0_map[te]
         alpha = atm_vols_bp[te] / 10_000.0
-        row: dict[str, float | str] = {"Expiry": f"{te}Y", "Te": te, "Fwd S0 (%)": round(s0 * 100.0, 4)}
+        row: dict[str, float | str] = {"Expiry": f"{te}Y", "Te": te, "Fwd S0": round(s0 * 100.0, 4)}
         for k in strikes:
             iv = normal_sabr_iv(s0, k, float(te), alpha, rho, nu)
             row[f"{k * 100:.2f}%"] = round(iv * 10_000.0, 2)

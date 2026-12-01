@@ -8,9 +8,9 @@ Interactive Constant Maturity Swap (CMS) pricer designed to isolate, visualize, 
 
 | Sheet | Scope | Key Outputs to Observe Convexity |
 | :--- | :--- | :--- |
-| **1. Market Data & Deal Terms** | Deal specs, zero curve, Normal SABR ($\beta = 0$) swaption grid (`Expiry × Strike`) | Implied `1Y` forwards, forward par swap rates $S_0$, smile skew ($\rho$) & wing curvature ($\nu$) |
-| **2. Pricing, Convexity Adj. & MtM** | $t = 0$ fair valuation & forward valuation simulator ($t \in [0, M]$) | `Weighted Forward S0`, `Convexity Adj. (SABR)`, `Fair CMS Coupon Rate`, `Replication Strip PV`, and roll-down MtM P&L |
-| **3. Static Replication & Benchmark** | Model validation & Carr-Madan strip construction | 4-model CA convergence, OTM Receiver / ATM Straddle / Payer notionals, and terminal concavity (`∩`) vs. strip convexity (`∪`) |
+| **1. Inputs** | Deal terms, yield curve, Normal SABR ($\beta = 0$) vol surface (`Expiry × Strike`) | `Fwd 1Y (%)`, forward par swap rates `Fwd S0`, skew (`SABR rho`) & wing curvature (`SABR nu`) |
+| **2. Pricing & MtM** | $t = 0$ fair pricing & forward `MtM Roll-Down` simulator ($t \in [0, M]$) | `Forward S0`, `Convexity Adj.`, `Fair CMS`, `Strip PV`, and hedged `Net P&L` |
+| **3. Benchmark & Strip** | `Model Benchmark` & `Replication Strip` | 4-model CA convergence (`Analytic`, `Hagan`, `LSR`, `Monte-Carlo`), `Strip Weights` & `Payoff Profile` (`Pre-Hedge` vs. `Swaption Strip`) |
 
 ---
 
@@ -31,7 +31,7 @@ $$S_{\text{CMS}} = \mathbb{E}^{\mathbb{Q}^{T_p}}[S_{T_e}] = S_0 + \text{CA}, \qq
 
 ### 3. Validation Benchmarks & Roll-Down Dynamics
 * **Cross-Model Benchmark (Sheet 3):** Compares the desk grid against Analytic approximation ($q\sigma_{\text{ATM}}^2 T_e - \frac{T_p - T_e}{1+S_0}\sigma_{\text{ATM}}^2 T_e$), Continuous Hagan quadrature ($\Delta K = 10\text{ bp}, \pm 500\text{ bp}$), Piterbarg Linear Swap Rate ($w_{\text{LSR}} = 2 N h'(S_0)\Delta K$), and antithetic Normal SABR Monte-Carlo with $\mathbb{Q}^A \to \mathbb{Q}^{T_p}$ Radon-Nikodym control variate.
-* **Roll-Down MtM (Sheet 2):** Uses the same Sheet-1 surface at remaining expiry $\tau_e = T_e - t$ (`Sticky-Strike` or `Sticky-Delta SABR`); settled fixings ($\tau_e = 0$) collapse to intrinsic cash with zero residual CA while static strip notionals $w_{\text{CM}}(K_i)$ remain invariant.
+* **Roll-Down MtM (Sheet 2):** Uses the same Sheet-1 surface at remaining expiry $\tau_e = T_e - t$ (`Sticky-Strike` or `Sticky-Delta`); settled fixings ($\tau_e = 0$) collapse to intrinsic cash with zero residual CA while static strip notionals $w_{\text{CM}}(K_i)$ remain invariant.
 
 ---
 

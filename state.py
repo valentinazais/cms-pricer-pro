@@ -20,8 +20,8 @@ def load_preset(preset_name: str) -> None:
             "notional": 10_000_000,
             "cms_tenor": 3,
             "maturity_years": 3,
-            "convention": "In-Arrears (Tp = Te)",
-            "side": "Short CMS (Pay CMS / Short Convexity)",
+            "convention": "In-Arrears",
+            "side": "Short CMS",
             "dk_bp": 25.0,
             "range_bp": 250.0,
             "bid_ask_bp": 1.5,
@@ -37,8 +37,8 @@ def load_preset(preset_name: str) -> None:
             "notional": 10_000_000,
             "cms_tenor": 3,
             "maturity_years": 3,
-            "convention": "In-Arrears (Tp = Te)",
-            "side": "Short CMS (Pay CMS / Short Convexity)",
+            "convention": "In-Arrears",
+            "side": "Short CMS",
             "dk_bp": 25.0,
             "range_bp": 250.0,
             "bid_ask_bp": 1.5,
@@ -47,7 +47,7 @@ def load_preset(preset_name: str) -> None:
         rho, nu = -0.22, 0.25
 
     st.session_state["zero_df"] = pd.DataFrame(
-        {"Tenor (Y)": list(range(1, MAX_PILLARS + 1)), "Zero Rate (%)": zero_rates}
+        {"Tenor": list(range(1, MAX_PILLARS + 1)), "Zero (%)": zero_rates}
     )
     st.session_state["sabr_params"] = {"atm_vols": atm_vols, "rho": rho, "nu": nu}
     regenerate_iv_from_sabr()
@@ -89,5 +89,5 @@ def get_deal_spec() -> DealSpec:
         side=str(c["side"]),
         dk_bp=float(c["dk_bp"]),
         range_bp=float(c["range_bp"]),
-        bid_ask_bp=float(c["bid_ask_bp"]),
+        bid_ask_bp=float(c.get("bid_ask_bp", 1.5)),
     )
