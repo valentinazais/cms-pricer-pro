@@ -1,4 +1,4 @@
-# CMS Pricer Pro
+# CMS Pricer
 
 Static swaption replication, Normal SABR convexity adjustment, and mark-to-market roll-down engine for Constant Maturity Swaps (CMS).
 
